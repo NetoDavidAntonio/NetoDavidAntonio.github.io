@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>Pokémon Regex Catcher – Pokébola Genérica</title>
+<style>
+body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+h1 { text-align: center; }
+.container { display:flex; gap:20px; }
+.text-box { width:55%; background:white; padding:15px; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,0.15); max-height:400px; overflow-y:auto; white-space: pre-wrap;}
+.controls { margin-bottom:10px; }
+.pokemon-panel { width:40%; }
+.pokemon-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; margin-top: 20px; }
+.pokemon { background: white; padding: 10px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); text-align: center; min-height:160px; transition: 0.3s; }
+.pokemon img { width: 100px; height: 100px; object-fit: contain; }
+.captured { border: 3px solid green; transform: scale(1.07); }
+mark { background: yellow; }
+#result { font-weight:600; margin-bottom:10px; }
+
+#pokebola {
+  display: none;
+  margin: 30px auto;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  position: relative;
+  border:5px solid black;
+  box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  text-align: center;
+  font-weight: bold;
+  color: black;
+}
+#pokebola .linha-preta { position: absolute; top:50%; left:0; width:100%; height:10px; background:black; transform: translateY(-50%); }
+#pokebola .botao { position: absolute; top:50%; left:50%; width:50px; height:50px; background:white; border:3px solid black; border-radius:50%; transform: translate(-50%, -50%); display:flex; align-items:center; justify-content:center; }
+#pokebola .regex-text { position: absolute; bottom: 25px; display: inline-block; text-align: center; font-size: 12px; font-weight: bold; color: black; background: white; padding: 2px 4px; border-radius: 3px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>Pokémon Regex Catcher – Pokébola Genérica</h1>
+<p>Constrói a tua pokébola (expressão regular) para capturar <strong>exatamente</strong> os Pokémons corretos!</p>
+
+<div class="controls">
+  <input type="text" id="regexInput" placeholder="Ex: \ba\w*\b|\w*[kwyx]+\w*" style="width: 360px; padding: 6px;" />
+  <button onclick="applyRegex()">Testar</button>
+</div>
+
+<div id="result"></div>
+
+<div class="container">
+  <div class="text-box" id="textBox"></div>
+
+  <div class="pokemon-panel">
+    <h3>Pokémons e Características</h3>
+    <div class="pokemon-list" id="pokemonList"></div>
+  </div>
+</div>
+
+<div id="pokebola">
+  <div class="linha-preta"></div>
+  <div class="botao"></div>
+  <div class="regex-text"></div>
+</div>
+
+<script>
+// =====================
+// Textos
+const texto = `amanha amigo casa carro amor dedo azul dedo kilo akilo`;
+const dummyText = `
+amanha amigo amor azul casa carro dedo kilo akilo sky wax yak xarope
+banana doce kiwi vortex zebra 1234 56x 9y wox rio sol lua mar flor paz
+alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi
+ouro prata bronze ferro chumbo mercurio 0x1f 7y2 kxw pyx wxyz
+arvore areia agua fogo terra vento raio nuvem pedra gelo sol lua estrela
+`;
+
+// =====================
+// Pokémon (1 regex cada) com descrição
+const pokemons = {
+  Pikachu: { 
+    img: "https://img.pokemondb.net/artwork/large/pikachu.jpg", 
+    regex: "\\ba\\w*\\b",
+    descricao: "Palavras que começam com 'a' → rápido"
+  },
+  Dratini: { 
+    img: "https://img.pokemondb.net/artwork/large/dratini.jpg", 
+    regex: "\\w*[kwyx]+\\w*",
+    descricao: "Palavras que contenham letras raras (k,w,y,x) → habitats raros"
+  }
+};
+
+// =====================
+// Funções auxiliares
+function getRandomColor(){ const r=Math.floor(Math.random()*156)+100; const g=Math.floor(Math.random()*156)+100; const b=Math.floor(Math.random()*156)+100; return `rgb(${r},${g},${b})`; }
+function loadText(){ document.getElementById("textBox").innerText = texto; }
+function loadPokemons(){
+  const list = document.getElementById("pokemonList"); 
+  list.innerHTML="";
+  Object.entries(pokemons).forEach(([nome,obj])=>{
+    const div=document.createElement("div"); 
+    div.className="pokemon"; 
+    div.id=`poke-${nome}`;
+    div.innerHTML=`
+      <img src="${obj.img}" alt="${nome}">
+      <h3>${nome}</h3>
+      <p><strong>Descrição:</strong> ${obj.descricao}</p>
+      <p><code>${obj.regex}</code></p>
+    `;
+    list.appendChild(div);
+  });
+}
+function sameSet(a,b){ if(a.length!==b.length) return false; const setA=new Set(a), setB=new Set(b); for(let x of setA) if(!setB.has(x)) return false; return true; }
+
+// =====================
+// Aplicar regex
+function applyRegex(){
+  const patternInput = document.getElementById("regexInput").value.trim();
+  if(!patternInput) return;
+  let playerRegex;
+  try{ playerRegex = new RegExp(patternInput,"gi"); }
+  catch(e){ document.getElementById("result").innerText="Expressão regular inválida!"; return; }
+
+  // Destacar capturas no texto real
+  let highlightedText = texto;
+  const matches = Array.from(texto.matchAll(playerRegex));
+  matches.sort((a,b)=>b.index - a.index);
+  matches.forEach(m=>{
+    const start=m.index, end=m.index+m[0].length;
+    highlightedText = highlightedText.slice(0,start) + `<mark>` + m[0] + `</mark>` + highlightedText.slice(end);
+  });
+  document.getElementById("textBox").innerHTML = highlightedText;
+
+  const pokebolaDiv = document.getElementById("pokebola");
+  const pokebolaRegex = document.querySelector("#pokebola .regex-text");
+
+  let allPokemonsGreen = true;
+  const allPokemonWordsReal = [], allPokemonWordsDummy = [];
+
+  // Capturar palavras de cada Pokémon
+  const pokemonWordsMap = {};
+  Object.entries(pokemons).forEach(([nome,obj])=>{
+    const pokeWordsReal = Array.from(texto.matchAll(new RegExp(obj.regex,"gi")), m=>m[0].toLowerCase());
+    const pokeWordsDummy = Array.from(dummyText.matchAll(new RegExp(obj.regex,"gi")), m=>m[0].toLowerCase());
+    pokemonWordsMap[nome] = {real:pokeWordsReal, dummy:pokeWordsDummy};
+    allPokemonWordsReal.push(...pokeWordsReal);
+    allPokemonWordsDummy.push(...pokeWordsDummy);
+  });
+
+  // Verificar cada Pokémon
+  Object.entries(pokemons).forEach(([nome,obj])=>{
+    const div = document.getElementById(`poke-${nome}`);
+    div.classList.remove("captured");
+
+    const capturedReal = Array.from(texto.matchAll(playerRegex), m=>m[0].toLowerCase());
+    const capturedDummy = Array.from(dummyText.matchAll(playerRegex), m=>m[0].toLowerCase());
+
+    // Verifica se capturou exatamente palavras do Pokémon e nenhuma palavra fora dos Pokémon
+    const okReal = sameSet(pokemonWordsMap[nome].real, capturedReal.filter(w=>pokemonWordsMap[nome].real.includes(w))) 
+                   && capturedReal.every(w => allPokemonWordsReal.includes(w));
+    const okDummy = sameSet(pokemonWordsMap[nome].dummy, capturedDummy.filter(w=>pokemonWordsMap[nome].dummy.includes(w))) 
+                    && capturedDummy.every(w => allPokemonWordsDummy.includes(w));
+
+    if(okReal && okDummy) div.classList.add("captured");
+    else allPokemonsGreen=false;
+  });
+
+  // Exibir Pokébola se todos os Pokémon estiverem verdes
+  if(allPokemonsGreen){
+    document.getElementById("result").innerText = "Parabéns! Capturaste todos os Pokémons!";
+    const corTopo = getRandomColor(), corBaixo = getRandomColor();
+    pokebolaDiv.style.background = `linear-gradient(to bottom, ${corTopo} 50%, ${corBaixo} 50%)`;
+    pokebolaDiv.style.display = "block";
+    pokebolaRegex.innerText = patternInput;
+  } else {
+    document.getElementById("result").innerText = "Ainda não capturaste todos os Pokémons corretamente!";
+    pokebolaDiv.style.display = "none";
+    pokebolaRegex.innerText = "";
+  }
+}
+
+loadText();
+loadPokemons();
+</script>
+</body>
+</html>
